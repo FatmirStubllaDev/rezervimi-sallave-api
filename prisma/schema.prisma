@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ReservationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  adUsername   String   @unique
+  password     String
+  firstName    String
+  lastName     String
+  email        String   @unique
+  department   String
+  position     String?
+  role         Role     @default(USER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  reservations Reservation[]       @relation("OrganizerReservations")
+  approvals    Reservation[]       @relation("ApproverReservations")
+  history      ReservationHistory[]
+  auditLogs    AuditLog[]
+}
+
+model Room {
+  id                    String   @id @default(uuid())
+  name                  String   @unique
+  description           String
+  capacity              Int?
+  translationEquipment  Boolean  @default(false)
+  audioEquipment        Boolean  @default(false)
+  color                 String
+  isActive              Boolean  @default(true)
+  availableFrom         String   @default("00:00")
+  availableTo           String   @default("23:59")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  reservations          Reservation[]
+}
+
+model AllowedAdGroup {
+  id          String   @id @default(uuid())
+  groupName   String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model Reservation {
+  id             String             @id @default(uuid())
+  roomId         String
+  room           Room               @relation(fields: [roomId], references: [id])
+  userId         String
+  user           User               @relation("OrganizerReservations", fields: [userId], references: [id])
+  title          String
+  description    String?
+  startDateTime  DateTime
+  endDateTime    DateTime
+  participants   Int
+  notes          String?
+  status         ReservationStatus  @default(PENDING)
+  approvedById   String?
+  approvedBy     User?              @relation("ApproverReservations", fields: [approvedById], references: [id])
+  approvedDate   DateTime?
+  rejectionReason String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  history        ReservationHistory[]
+
+  @@index([roomId, startDateTime, endDateTime])
+  @@index([status])
+}
+
+model ReservationHistory {
+  id            String      @id @default(uuid())
+  reservationId String
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  action        String
+  performedById String
+  performedBy   User        @relation(fields: [performedById], references: [id])
+  comments      String?
+  createdAt     DateTime    @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  entityType String
+  entityId   String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}
+
+model SystemSetting {
+  id    String @id @default(uuid())
+  key   String @unique
+  value String
+}
